@@ -1,0 +1,10 @@
+.git
+.github
+docs
+tests
+__pycache__
+*.pyc
+.env
+.env.*
+!.env.template
+docker-compose*.yml
