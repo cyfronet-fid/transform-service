@@ -378,6 +378,8 @@ class TrainingTransformer(BaseTransformer):
 
             sci_domain_row = []
             for sd in chain.from_iterable(sci_domain):
+                if not sd:  # TODO: remove once the subdomains are fixed
+                    sd = "scientific_subdomain-natural_sciences-biological_sciences"
                 result_raw = sd.split("-", 1)[1]
                 final_sd = map_scientific_domain(result_raw, sci_domain_row)
                 if final_sd:
