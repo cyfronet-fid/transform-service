@@ -85,7 +85,9 @@ class ScientificDomain(BaseModel):
     """
 
     scientificDomain: str
-    scientificSubdomain: str
+    scientificSubdomain: Optional[str] = (
+        None  # TODO: make required once the subdomains are fixed
+    )
 
 
 class TrainingInputSchema(BaseModel):
