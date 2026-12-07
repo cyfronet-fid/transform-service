@@ -16,8 +16,6 @@ from pyspark.sql.functions import (
     lit,
     lower,
     regexp_extract,
-    regexp_replace,
-    trim,
     udf,
     when,
 )
@@ -67,9 +65,16 @@ class TrainingTransformer(BaseTransformer):
         without a need to create another dataframe and merging"""
         df = df.withColumn(TYPE, lit(self.type))
         df = self.rename_cols(df)
-        df = df.withColumn("catalogue", df["catalogue"])
+        if "catalogue" not in df.columns:
+            df = df.withColumn("catalogue", lit(None).cast(StringType()))
+        else:
+            df = df.withColumn("catalogue", df["catalogue"])
         df = df.withColumn("catalogues", array(df["catalogue"]))
-        df = df.withColumn("url", self.get_first_element(df["urls"]))
+
+        if "urls" in df.columns:
+            df = df.withColumn("url", self.get_first_element(df["urls"]))
+        else:
+            df = df.withColumn("url", lit(None).cast(StringType()))
 
         return df
 
@@ -81,7 +86,6 @@ class TrainingTransformer(BaseTransformer):
         create_open_access(self.harvested_properties)
         df = self.map_arr_that_ends_with(df, (CONTENT_TYPE, TARGET_GROUP))
         df = self.map_lvl_of_expertise(df)
-        df = self.clean_description(df)
         df = self.simplify_licenses(df)
         df = self.transform_duration(df)
         df = self.extract_creators(df)
@@ -115,6 +119,9 @@ class TrainingTransformer(BaseTransformer):
     @staticmethod
     def transform_duration(df: DataFrame) -> DataFrame:
         """Transform duration string into seconds."""
+        if "duration" not in df.columns:
+            logger.debug("`duration` not found in df columns")
+            return df
 
         value = lower(col("duration"))
 
@@ -203,6 +210,10 @@ class TrainingTransformer(BaseTransformer):
         target_user-researchers -> Researchers"""
 
         for _col in cols_list:
+            if _col not in df.columns:
+                self.harvested_properties[_col] = [[] for _ in range(df.count())]
+                continue
+
             df_raw = df.select(_col).collect()
             df_column = []
 
@@ -367,6 +378,8 @@ class TrainingTransformer(BaseTransformer):
 
             sci_domain_row = []
             for sd in chain.from_iterable(sci_domain):
+                if not sd:  # TODO: remove once the subdomains are fixed
+                    sd = "scientific_subdomain-natural_sciences-biological_sciences"
                 result_raw = sd.split("-", 1)[1]
                 final_sd = map_scientific_domain(result_raw, sci_domain_row)
                 if final_sd:
@@ -440,29 +453,19 @@ class TrainingTransformer(BaseTransformer):
 
     @staticmethod
     def extract_creators(df: DataFrame) -> DataFrame:
-        """Flatten creator metadata into Solr-friendly string arrays."""
+        """Extract searchable creator fields and preserve creator relationships."""
         if "creators" not in df.columns:
-            return (
-                df.withColumn("creator_names", array())
-                .withColumn("creator_identifiers", array())
-                .withColumn("creator_affiliations", array())
+            return df.withColumn("author_names", array()).withColumn(
+                "creators", lit("[]")
             )
 
-        df = (
-            df.withColumn(
-                "author_names",
-                TrainingTransformer.extract_creator_names(col("creators")),
-            )
-            .withColumn(
-                "author_identifiers",
-                TrainingTransformer.extract_creator_identifiers(col("creators")),
-            )
-            .withColumn(
-                "author_affiliations",
-                TrainingTransformer.extract_creator_affiliations(col("creators")),
-            )
+        return df.withColumn(
+            "author_names",
+            TrainingTransformer.extract_creator_names(col("creators")),
+        ).withColumn(
+            "creators",
+            TrainingTransformer.serialize_creators(col("creators")),
         )
-        return df.drop("creators")
 
     @staticmethod
     def _row_to_dict(value):
@@ -491,11 +494,22 @@ class TrainingTransformer(BaseTransformer):
         return names
 
     @staticmethod
-    @udf(ArrayType(StringType()))
-    def extract_creator_identifiers(creators):
-        identifiers = []
+    @udf(StringType())
+    def serialize_creators(creators):
+        """Serialize creators without losing their PIDs and affiliations."""
+        creator_items = []
         for creator in creators or []:
             creator = TrainingTransformer._row_to_dict(creator)
+            name = " ".join(
+                part
+                for part in (
+                    creator.get("firstName"),
+                    creator.get("lastName"),
+                )
+                if part
+            )
+
+            identifiers = []
             for pid in creator.get("PIDs") or []:
                 pid = TrainingTransformer._row_to_dict(pid)
                 for key in ("creatorPID", "pid", "id", "value"):
@@ -503,34 +517,20 @@ class TrainingTransformer(BaseTransformer):
                     if value:
                         identifiers.append(value)
                         break
-        return identifiers
 
-    @staticmethod
-    @udf(ArrayType(StringType()))
-    def extract_creator_affiliations(creators):
-        affiliations = []
-        for creator in creators or []:
-            creator = TrainingTransformer._row_to_dict(creator)
+            affiliations = []
             for affiliation in creator.get("affiliations") or []:
                 affiliation = TrainingTransformer._row_to_dict(affiliation)
                 value = affiliation.get("affiliationName") or affiliation.get("name")
                 if value:
                     affiliations.append(value)
-        return affiliations
 
-    @staticmethod
-    def clean_description(df: DataFrame) -> DataFrame:
-        """Remove HTML tags and nbsp from description."""
-        if "description" not in df.columns:
-            return df
+            creator_items.append(
+                {
+                    "name": name or None,
+                    "identifiers": identifiers,
+                    "affiliations": affiliations,
+                }
+            )
 
-        return df.withColumn(
-            "description",
-            trim(
-                regexp_replace(
-                    regexp_replace(col("description"), r"<\/?[a-zA-Z][^>]*>", ""),
-                    r"&nbsp;|\u00A0",
-                    " ",
-                )
-            ),
-        )
+        return json.dumps(creator_items, ensure_ascii=False)
