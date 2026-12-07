@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.10.3](https://github.com/cyfronet-fid/transform-service/compare/v1.10.2...v1.10.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* [[#140](https://github.com/cyfronet-fid/transform-service/issues/140)] preserve creator relationships in adapter and Training metadata ([8edfeff](https://github.com/cyfronet-fid/transform-service/commit/8edfeff9c6ad5368e38574acda730970ca4cc842))
+* [[#142](https://github.com/cyfronet-fid/transform-service/issues/142)] remove html tags in description ([9ec9a77](https://github.com/cyfronet-fid/transform-service/commit/9ec9a77a65702500713bdc5163d0af24cf2c8a98))
+* changes for improving ams ([445e63a](https://github.com/cyfronet-fid/transform-service/commit/445e63a2a0a189485e4f287ef099edf3f6593656))
+* make the scientific subdomains optional for trainings - temporary solution ([#150](https://github.com/cyfronet-fid/transform-service/issues/150)) ([a90bd4a](https://github.com/cyfronet-fid/transform-service/commit/a90bd4a87a3e7077e4a18f53fb0703c5a3472303))
+* update eosc_pl ([56854bf](https://github.com/cyfronet-fid/transform-service/commit/56854bf325933eaadc8ef8aefd53fbb75810093a))
+
 ## [1.10.2](https://github.com/cyfronet-fid/transform-service/compare/v1.10.1...v1.10.2) (2026-09-30)
 
 
