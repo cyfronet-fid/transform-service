@@ -91,6 +91,7 @@ UNIFIED_CATEGORIES = "unified_categories"
 UPSTREAM_ID = "upstream_id"
 URL = "url"
 URI = "uri"
+VERSION_DATE = "version_date"
 VIEWS = "usage_counts_views"
 WEBSITEURL = "websiteurl"
 

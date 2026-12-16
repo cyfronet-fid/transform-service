@@ -76,6 +76,8 @@ class TrainingDBSchema(BaseModel):
         url_type (str):
             The type of the URL.
         publication_date (datetime):
+            The publishing date of the training (ISO 8601 format).
+        version_date (datetime):
             The version date of the training (ISO 8601 format).
     """
 
@@ -109,6 +111,7 @@ class TrainingDBSchema(BaseModel):
     url: List[AnyHttpUrl]
     url_type: str
     publication_date: datetime
+    version_date: datetime
 
     """
     Transformations necessary to convert TrainingInputSchema to TrainingDBSchema
@@ -127,7 +130,7 @@ class TrainingDBSchema(BaseModel):
             - map_providers_and_orgs
         - rename:
             "accessRights": "best_access_right",
-            "alternativeIdentifiers": "alternative_ids",
+            "alternativePIDs": "alternative_ids",
             "authors": "author_names",
             "catalogueId": "catalogues",
             "contentResourceTypes": "content_type",
@@ -143,9 +146,11 @@ class TrainingDBSchema(BaseModel):
             "scientificDomains": "scientific_domains",
             "targetGroups": "target_group",
             "urlType": "url_type",
-            "versionDate": "publication_date",
+            "publishingDate": "publication_date",
+            "versionDate": "version_date",
         - cast:
             df.withColumn("url", split(col("url"), ","))
             df.withColumn("duration", col("duration").cast("bigint"))
             transform_date(df, "publication_date", "yyyy-MM-dd")
+            transform_date(df, "version_date", "yyyy-MM-dd")
     """
