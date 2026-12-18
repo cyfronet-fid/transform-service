@@ -69,6 +69,8 @@ class TrainingSESchema(BaseModel):
             Unified category classification. Used in filters.
         url (Optional[str]):
             URL pointing to the training resource.
+        version_date (date):
+            Version or last update date of the training.
     """
 
     author_names: Optional[List[str]] = None
@@ -102,3 +104,4 @@ class TrainingSESchema(BaseModel):
     type: str
     unified_categories: List[str]
     url: Optional[str] = None
+    version_date: date

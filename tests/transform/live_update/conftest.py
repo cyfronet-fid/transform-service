@@ -49,7 +49,7 @@ def training_resource() -> Dict:
     """Provides a mock training resource with predefined attributes for testing."""
     return {
         "accessRights": "tr_access_right-metadata_only_access",
-        "alternativeIdentifiers": [{"type": "EOSC PID", "value": "3c9d300c"}],
+        "alternativePIDs": [{"pidSchema": "EOSC PID", "pid": "3c9d300c"}],
         "authors": ["test"],
         "catalogueId": "eosc",
         "contact": {
@@ -85,6 +85,7 @@ def training_resource() -> Dict:
         "title": "0_NEW_TEST_0",
         "url": "https://www.test.com",
         "urlType": None,
+        "publishingDate": 1709596800000,
         "versionDate": 1709596800000,
     }
 

@@ -92,7 +92,8 @@ class TrainingTransformer(BaseTransformer):
         df = self.map_lang(df)
         df = self.map_resource_type(df)
         df = self.map_sci_domains(df)
-        df = self.standardize_publication_date(df)
+        df = self.standardize_date(df, PUBLICATION_DATE)
+        df = self.standardize_date(df, VERSION_DATE)
         df = self.serialize_alternative_ids(df, ALTERNATIVE_IDS)
 
         create_unified_categories(df, self.harvested_properties)
@@ -162,6 +163,7 @@ class TrainingTransformer(BaseTransformer):
                     StructField(OPEN_ACCESS, BooleanType(), True),
                     StructField(PUBLICATION_DATE, DateType(), True),
                     StructField(UNIFIED_CATEGORIES, ArrayType(StringType()), True),
+                    StructField(VERSION_DATE, DateType(), True),
                 ]
             )
         )
@@ -181,7 +183,7 @@ class TrainingTransformer(BaseTransformer):
         """Columns to rename. Keys are mapped to the values"""
         return {
             "accessRights": "best_access_right",
-            "alternativeIdentifiers": "alternative_ids",
+            "alternativePIDs": "alternative_ids",
             "authors": "author_names",
             "catalogueId": "catalogue",
             "contentResourceTypes": "content_type",
@@ -198,7 +200,8 @@ class TrainingTransformer(BaseTransformer):
             "scientificDomains": "scientific_domains",
             "targetGroups": "target_group",
             "urlType": "url_type",
-            "versionDate": "publication_date",
+            "publishingDate": "publication_date",
+            "versionDate": "version_date",
             "name": "title",
         }
 
@@ -390,20 +393,20 @@ class TrainingTransformer(BaseTransformer):
 
         return df.drop(SCIENTIFIC_DOMAINS)
 
-    def standardize_publication_date(self, df: DataFrame) -> DataFrame:
+    def standardize_date(self, df: DataFrame, _col: str) -> DataFrame:
         """Convert ISO datetime strings or UNIX timestamps (in ms) to UTC-aware datetime objects."""
-        if PUBLICATION_DATE not in df.columns:
-            logger.debug(f"`{PUBLICATION_DATE}` not found in df columns")
-            self.harvested_properties[PUBLICATION_DATE] = [None] * df.count()
+        if _col not in df.columns:
+            logger.debug(f"`{_col}` not found in df columns")
+            self.harvested_properties[_col] = [None] * df.count()
             return df
 
-        pub_date_raw = df.select(PUBLICATION_DATE).collect()
-        pub_date_column = []
+        date_raw = df.select(_col).collect()
+        date_column = []
 
-        for row in pub_date_raw:
-            raw_value = row[PUBLICATION_DATE]
+        for row in date_raw:
+            raw_value = row[_col]
             if raw_value is None:
-                pub_date_column.append(None)
+                date_column.append(None)
                 continue
 
             try:
@@ -418,13 +421,13 @@ class TrainingTransformer(BaseTransformer):
                     dt = parser.isoparse(raw_value).astimezone(timezone.utc)
 
                 dt = dt.replace(microsecond=0)
-                pub_date_column.append(dt)
+                date_column.append(dt)
             except Exception as e:
-                logger.warning(f"Failed to parse publication date '{raw_value}': {e}")
-                pub_date_column.append(None)
+                logger.warning(f"Failed to parse date in `{_col}` '{raw_value}': {e}")
+                date_column.append(None)
 
-        self.harvested_properties[PUBLICATION_DATE] = pub_date_column
-        return df.drop(PUBLICATION_DATE)
+        self.harvested_properties[_col] = date_column
+        return df.drop(_col)
 
     def serialize_alternative_ids(self, df: DataFrame, _col: str) -> DataFrame:
         """Serialize a single column. Define this column also in harvested_schema.
@@ -440,7 +443,13 @@ class TrainingTransformer(BaseTransformer):
                 else:
                     serialized_row = []
                     for item in value:
-                        serialized_row.append(json.dumps(item.asDict()))
+                        pid = item.asDict()
+                        # Keep the output format: pidSchema -> type, pid -> value
+                        serialized_row.append(
+                            json.dumps(
+                                {"type": pid.get("pidSchema"), "value": pid.get("pid")}
+                            )
+                        )
                     serialized_prop_col.append(serialized_row)
 
             self.harvested_properties[_col] = serialized_prop_col
