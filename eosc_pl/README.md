@@ -9,15 +9,16 @@ Supported repositories:
 - **ECUDO** (`ecudo`) – Polish Oceanographic Data Centre
 - **EGA** (`ega`) – European Genome-phenome Archive Polish datasets
 - **OneData** (`onedata` / `oai_pmh`) – OneData repository harvested via OAI-PMH
+- **Most Wiedzy** (`most_wiedzy`) – Open research data from the Most Wiedzy API
 
 All output files are saved in `eosc_pl/output/<repository>.json`.
 
 ---
 
 ### Setup
-Always run from the root directory of the repository (`transform-service`) with virtual environment activated:
+Run from the root directory of the repository (`transform-service`) with `uv`:
 ```bash
-pipenv shell
+uv run --with requests --with pandas --with python-dotenv --with pydantic --with pydantic-settings python -m eosc_pl.process
 ```
 
 ---
@@ -108,3 +109,27 @@ Output saved to: `eosc_pl/output/onedata.json`
 - `SOLR_URL` - Solr address. Default: `http://149.156.182.2:8983`.
 - `SOLR_EOSCPL_DATASET_COLS_NAME` - Solr collection names. Default: `"pl_all_collection pl_dataset"`.
 - `DRY_RUN` - If `true`, Solr sending is skipped by default.
+
+#### Most Wiedzy pipeline
+
+Create `eosc_pl/.env` from `.env.template` and set `MOST_WIEDZY_API_TOKEN` to the
+API token issued for Most Wiedzy. Do not commit the real `.env` file.
+
+Run the complete fetch, transform, and Solr indexing pipeline:
+
+```bash
+uv run --with requests --with pandas --with python-dotenv --with pydantic --with pydantic-settings python -m eosc_pl.most_wiedzy.pipeline
+```
+
+Fetch and transform a small sample without sending it to Solr:
+
+```bash
+uv run --with requests --with pandas --with python-dotenv --with pydantic --with pydantic-settings python -m eosc_pl.most_wiedzy.pipeline --limit 10 --dry-run --output eosc_pl/output/most_wiedzy.json
+```
+
+`--batch-size` controls page size and `--limit` caps the number of source records.
+Each transformed page is sent to every collection named in
+`SOLR_EOSCPL_DATASET_COLS_NAME`; HTTP/network errors stop the run with a non-zero
+exit. Transient request failures are retried. Configure `SOLR_URL`,
+`SOLR_EOSCPL_DATASET_COLS_NAME`, `MOST_WIEDZY_API_URL`, `MOST_WIEDZY_BATCH_SIZE`,
+and `MOST_WIEDZY_TIMEOUT` in `.env` as needed.
