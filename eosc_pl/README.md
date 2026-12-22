@@ -88,6 +88,31 @@ python3 -m eosc_pl.process onedata --dry-run --limit 10
 ```
 Output saved to: `eosc_pl/output/onedata.json`
 
+#### 5. ROHub (OAI-PMH)
+The pipeline harvests all three ROHub sets in one run, in this order: Jupyter
+notebooks, data cubes, then RO-Crates. It collects the first two sets'
+`related_identifiers` before marking each RO-Crate with
+`is_linked_to_other_entities`. Mapped types are `software` for Jupyter notebooks
+and `dataset` for data cubes. Harvested JSON files are saved in
+`eosc_pl/output/rohub/`.
+
+Run the combined pipeline:
+```bash
+python3 -m eosc_pl.oai_pmh.rohub.pipeline
+python3 -m eosc_pl.oai_pmh.rohub.pipeline --limit 10
+python3 -m eosc_pl.oai_pmh.rohub.pipeline --from-date 2026-01-01 --until-date 2026-01-31
+python3 -m eosc_pl.oai_pmh.rohub.pipeline --dry-run
+python3 -m eosc_pl.oai_pmh.rohub.pipeline --collection-prefix beta_pl_
+```
+`--limit` applies separately to each set. Each set produces a source JSON file
+and a corresponding `_mapped.json` file. At the end, each mapped set is sent in
+batches to `pl_all_collection` and its type collection: RO-Crates to
+`pl_research_object`, Jupyter notebooks to `pl_software`, and data cubes to
+`pl_dataset`. The default prefix is `pl_`; any other value passed to
+`--collection-prefix` selects `beta_pl_`. Use `--dry-run` to save the JSON files
+without sending them to Solr. OAI datestamps have second-level granularity;
+date-only values are accepted by the endpoint as well.
+
 ---
 
 ### CLI Arguments for `process.py`
